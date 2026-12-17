@@ -58,78 +58,12 @@ st.set_page_config(
     page_title="Compression Lab | xLSTM 25M",
     page_icon="🔬",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
-# Custom light modern UI CSS
-st.markdown("""
-<style>
-    /* Main container clean spacing */
-    .main .block-container {
-        padding-top: 1.5rem;
-        padding-bottom: 3rem;
-        max-width: 1400px;
-    }
-    /* Tab intro statement */
-    .tab-intro {
-        font-size: 1.05rem;
-        color: #334155;
-        background-color: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-left: 4px solid #3b82f6;
-        padding: 10px 16px;
-        border-radius: 6px;
-        margin-bottom: 20px;
-        line-height: 1.5;
-    }
-    /* Cards and metric panels */
-    .variant-card {
-        background-color: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        padding: 16px;
-        margin-bottom: 14px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-        transition: transform 0.15s ease;
-    }
-    .variant-card:hover {
-        border-color: #cbd5e1;
-        box-shadow: 0 3px 6px rgba(0,0,0,0.08);
-    }
-    .badge-quant {
-        background-color: #dbeafe;
-        color: #1e40af;
-        padding: 3px 8px;
-        border-radius: 9999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-    }
-    .badge-prune {
-        background-color: #fce7f3;
-        color: #9d174d;
-        padding: 3px 8px;
-        border-radius: 9999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-    }
-    .badge-mixed {
-        background-color: #dcfce7;
-        color: #166534;
-        padding: 3px 8px;
-        border-radius: 9999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-    }
-    .badge-baseline {
-        background-color: #f1f5f9;
-        color: #475569;
-        padding: 3px 8px;
-        border-radius: 9999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-    }
-</style>
-""", unsafe_allow_html=True)
+# Inject the local visual theme once; the stylesheet has no remote dependencies.
+with open(os.path.join("assets_ui", "style.css"), "r", encoding="utf-8-sig") as style_file:
+    st.markdown(f"<style>{style_file.read()}</style>", unsafe_allow_html=True)
 
 
 # -----------------------------------------------------------------------------
@@ -179,6 +113,7 @@ def get_gate_stats_df():
 variants_dict = load_variants_dict("assets")
 samples_data = load_samples_json("assets")
 model_config = load_model_config("assets")
+EMBEDDING_FLOOR_MB = 12.67
 sample_prompts = model_config.get("prompts", [
     "The history of the city",
     "In 1990 , the",
@@ -450,57 +385,33 @@ def render_heatmap():
 
 
 def render_results():
-    st.markdown(
-        '<div class="tab-intro">'
-        'Explore global trade-offs across quantization, pruning, and mixed-precision techniques with interactive charts, layer sensitivity analysis, and paper claim verifications.'
-        '</div>',
-        unsafe_allow_html=True
-    )
-
-    variant_rows = [
-        {"name": name, "label": meta["label"], "family": meta["family"],
-         "size_mb": meta["size_mb"], "ppl_test": meta["ppl_test"],
-         "ppl_ood": meta.get("ppl_ood")}
-        for name, meta in variants_dict.items()
+    st.subheader("Pareto comparison")
+    key_points = [
+        ("fp16", "FP16"),
+        ("gptq_int4", "GPTQ INT4"),
+        ("mixed_updown", "Mixed up/down@8"),
+        ("sparsegpt_75", "SparseGPT 75%"),
     ]
-    variant_df = pd.DataFrame(variant_rows) if pd is not None else None
-    small_df = get_small_models_df()
-
-    st.subheader("Pareto Frontier: Model Size vs Test Perplexity")
-    if px is not None and variant_df is not None:
-        fig_scatter = px.scatter(
-            variant_df,
-            x="size_mb",
-            y="ppl_test",
-            color="family",
-            hover_name="label",
-            hover_data={"size_mb": ":.2f", "ppl_test": ":.2f", "ppl_ood": ":.1f"},
-            log_y=True,
-            title="Compression Pareto Frontier (WikiText-103 Test PPL vs Theoretical Size in MB)",
-            labels={"size_mb": "Calculated Size (MB)", "ppl_test": "Test Perplexity (log scale)", "family": "Technique"},
-            template="plotly_white",
-            height=460,
-        )
-
-        # Add from-scratch models benchmark line
-        if small_df is not None:
-            fig_scatter.add_trace(go.Scatter(
-                x=small_df["size_mb_fp16"],
-                y=small_df["ppl_test"],
-                mode="lines+markers+text",
-                name="Trained from Scratch (main25, small12, small6)",
-                text=small_df["run"],
-                textposition="top right",
-                line=dict(color="#dc2626", dash="dot", width=2),
-                marker=dict(size=10, symbol="diamond", color="#dc2626")
-            ))
-
-        fig_scatter.update_layout(legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
-        st.plotly_chart(fig_scatter, use_container_width=True)
-    elif variant_df is not None:
-        st.dataframe(variant_df)
-
-    st.markdown("---")
+    if go is None:
+        st.table([{"Variant": variants_dict[name]["label"], "Size (MB)": variants_dict[name]["size_mb"],
+                   "Test PPL": variants_dict[name]["ppl_test"]} for name, _ in key_points])
+        return
+    palette = ["#0072B2", "#E69F00", "#009E73", "#D55E00"]
+    fig = go.Figure()
+    for (name, direct_label), color in zip(key_points, palette):
+        meta = variants_dict[name]
+        fig.add_trace(go.Scatter(
+            x=[meta["size_mb"]], y=[meta["ppl_test"]], mode="markers+text", name=direct_label,
+            text=[direct_label], textposition="top center", marker={"size": 13, "color": color},
+            hovertemplate=f"{html.escape(meta['label'])}<br>Size: %{{x:.2f}} MB<br>Test PPL: %{{y:.2f}}<extra></extra>",
+        ))
+    fig.update_layout(
+        height=430, template="plotly_white", showlegend=False,
+        xaxis_title="Size on disk (MB)", yaxis_title="Error (lower is better)",
+        xaxis={"gridcolor": "#edf0f5"}, yaxis={"gridcolor": "#edf0f5"},
+        margin={"t": 24, "b": 55, "l": 65, "r": 35},
+    )
+    st.plotly_chart(fig, use_container_width=True)
 
 
 def render_sensitivity():
@@ -587,12 +498,21 @@ def render_budget_advisor():
         unsafe_allow_html=True
     )
 
+    preset_cols = st.columns(4)
+    presets = [("Phone 1000 MB", 1000.0), ("Raspberry Pi 500 MB", 500.0),
+               ("ESP32 8 MB", 8.0), ("Microcontroller 1 MB", 1.0)]
+    for column, (label, value) in zip(preset_cols, presets):
+        with column:
+            if st.button(label, key=f"budget_preset_{int(value)}"):
+                st.session_state["budget_slider"] = value
+
     budget_mb = st.slider(
         "Select Hardware Storage Budget (MB)",
-        min_value=15.0,
-        max_value=55.0,
+        min_value=1.0,
+        max_value=1000.0,
         value=25.0,
         step=0.1,
+        key="budget_slider",
         help="Target storage budget on edge device or mobile RAM."
     )
 
@@ -600,11 +520,19 @@ def render_budget_advisor():
 
     if best_v is None:
         smallest_variant = min(variants_dict.values(), key=lambda variant: variant["size_mb"])
-        st.info(
-            f"No variant fits within a {budget_mb:.1f} MB budget. "
-            f"The smallest available variant is {smallest_variant['label']} at "
-            f"{smallest_variant['size_mb']:.2f} MB."
-        )
+        if budget_mb < EMBEDDING_FLOOR_MB:
+            st.markdown(
+                f'<div class="budget-warning"><strong>No variant fits:</strong> the embedding table alone is '
+                f'{EMBEDDING_FLOOR_MB:.2f} MB (future work).<br><span>The smallest recorded variant is '
+                f'{smallest_variant["label"]} at {smallest_variant["size_mb"]:.2f} MB.</span></div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.info(
+                f"No variant fits within a {budget_mb:.1f} MB budget. "
+                f"The smallest available variant is {smallest_variant['label']} at "
+                f"{smallest_variant['size_mb']:.2f} MB."
+            )
     else:
         # Highlights
         fp16_size = variants_dict["fp16"]["size_mb"]
@@ -764,40 +692,112 @@ def render_measurements():
 
 def section(number, title, plain_english_sentence):
     """Render a numbered section heading and its plain-English introduction."""
-    st.header(f"{number}. {title}")
-    st.write(plain_english_sentence)
+    st.markdown(
+        f'<div class="story-section"><h2>{number}. {html.escape(title)}</h2>'
+        f'<p>{html.escape(plain_english_sentence)}</p></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def render_device_size_plot():
+    selected = ["fp16", "gptq_int8", "mixed_updown", "gptq_int4", "gptq_int3"]
+    rows = [(name, variants_dict[name]) for name in selected if name in variants_dict]
+    if go is None:
+        st.table([{"Variant": meta["label"], "Size (MB)": meta["size_mb"]} for _, meta in rows])
+        return
+
+    embedding_floor_mb = EMBEDDING_FLOOR_MB
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        name="Embedding table floor",
+        y=[meta["label"] for _, meta in rows],
+        x=[min(embedding_floor_mb, meta["size_mb"]) for _, meta in rows],
+        orientation="h",
+        marker={"color": "#d7dced", "pattern": {"shape": "/"}},
+    ))
+    fig.add_trace(go.Bar(
+        name="Remaining model size",
+        y=[meta["label"] for _, meta in rows],
+        x=[max(0, meta["size_mb"] - embedding_floor_mb) for _, meta in rows],
+        orientation="h",
+        marker_color="#4f46a5",
+        text=[f"{meta['size_mb']:.1f} MB" for _, meta in rows],
+        textposition="inside",
+    ))
+    references = [
+        (0.5, "MCU ~0.5 MB"),
+        (8, "ESP32 ~8 MB"),
+        (512, "Raspberry Pi 512+ MB"),
+        (1000, "Phone: several GB"),
+    ]
+    for value, label in references:
+        fig.add_vline(x=value, line_dash="dot", line_color="#7d8799", line_width=1)
+        fig.add_annotation(x=value, y=1.04, yref="paper", text=label, showarrow=False,
+                           textangle=-20, font={"size": 10, "color": "#58647a"})
+    fig.update_layout(
+        barmode="stack", height=370, template="plotly_white",
+        xaxis={"type": "log", "range": [-1, 3.2], "title": "Calculated model size (MB)", "gridcolor": "#edf0f5"},
+        yaxis={"title": "", "autorange": "reversed"},
+        legend={"orientation": "h", "y": -0.2}, margin={"t": 100, "b": 55, "l": 20, "r": 20},
+    )
+    st.plotly_chart(fig, use_container_width=True)
+    st.markdown('<div class="device-note">Indicative device references, based on the paper\'s Table IV. The hatched segment marks the embedding-table floor.</div>', unsafe_allow_html=True)
 
 
 # -----------------------------------------------------------------------------
 # Single-page research story
 # -----------------------------------------------------------------------------
-st.title("🔬 Compression Lab: xLSTM Language Model")
-st.write("A research demo showing how compression changes model size and language-model quality.")
+st.markdown(
+    '<div class="story-hero">'
+    '<div class="research-badge">Research testbed: 25M-parameter xLSTM</div>'
+    '<h1 class="hero-title">Compression Lab: xLSTM Language Model</h1>'
+    '<p class="hero-summary">A research demo showing what model compression preserves, what it changes, and where smaller variants may fit.</p>'
+    '</div>',
+    unsafe_allow_html=True,
+)
 
 with st.container():
     section(1, "Hero", "A research demo showing how compression changes model size and language-model quality.")
-    st.subheader("At a glance")
     fp16_variant = variants_dict["fp16"]
     mixed_variant = variants_dict["mixed_updown"]
     smallest_variant = min(variants_dict.values(), key=lambda variant: variant["size_mb"])
     size_reduction = (1 - mixed_variant["size_mb"] / fp16_variant["size_mb"]) * 100
     ppl_change = (mixed_variant["ppl_test"] / fp16_variant["ppl_test"] - 1) * 100
-    stat1, stat2, stat3 = st.columns(3)
-    stat1.metric("Mixed size reduction vs FP16", f"{size_reduction:.1f}%")
-    stat2.metric("Mixed PPL change vs FP16", f"{ppl_change:+.2f}%")
-    stat3.metric("Smallest variant size", f"{smallest_variant['size_mb']:.2f} MB")
+    st.markdown(f"""
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-label">Mixed size reduction vs FP16</div><div class="stat-value">{size_reduction:.1f}%</div></div>
+      <div class="stat-card"><div class="stat-label">Mixed PPL change vs FP16</div><div class="stat-value">{ppl_change:+.2f}%</div></div>
+      <div class="stat-card"><div class="stat-label">Smallest variant size</div><div class="stat-value">{smallest_variant['size_mb']:.2f} MB</div></div>
+    </div>
+    """, unsafe_allow_html=True)
 
 with st.container():
     section(2, "The problem", "Phones and embedded boards have tight storage and memory budgets, so model size can determine where a language model can run.")
-    st.write("A smaller file can make deployment possible, but compression can also reduce prediction quality. The useful question is how much quality is retained at each size.")
+    render_device_size_plot()
 
 with st.container():
     section(3, "What we did", "We compared a full-precision reference with quantized, pruned, and mixed-precision variants using the same evaluation records.")
-    steps = st.columns(4)
-    steps[0].markdown("**Choose a method**\n\nQuantization, pruning, or a mix.")
-    steps[1].markdown("**Calculate storage**\n\nEstimate each variant from its recorded representation.")
-    steps[2].markdown("**Evaluate quality**\n\nRead test perplexity and agreement measurements.")
-    steps[3].markdown("**Compare trade-offs**\n\nReview size against quality and sensitivity evidence.")
+    pipeline = [
+        ("<rect x='4' y='5' width='17' height='14' rx='2'/><path d='M8 9h9M8 13h9M8 17h5'/>", "Train a small language model", "Start with a compact xLSTM trained on text."),
+        ("<path d='M4 6h16M4 12h16M4 18h16'/><circle cx='9' cy='6' r='2'/><circle cx='15' cy='12' r='2'/><circle cx='7' cy='18' r='2'/>", "Shrink it 9 different ways", "Apply quantization, pruning, or mixed precision."),
+        ("<path d='M4 19V5M4 19h17'/><path d='m7 15 4-4 3 2 5-7'/>", "Measure damage", "Compare quality, agreement, and calculated size."),
+        ("<path d='M5 19V8l7-4 7 4v11z'/><path d='M9 19v-6h6v6M9 9h.01M15 9h.01'/>", "Recommend the best fit", "Match a recorded variant to a device budget."),
+    ]
+    pipeline_html = '<div class="pipeline">' + ''.join(
+        f'<div class="pipeline-step"><div class="pipeline-icon"><svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg></div>'
+        f'<h3>{title}</h3><p>{sentence}</p></div>'
+        for icon, title, sentence in pipeline
+    ) + '</div>'
+    st.markdown(pipeline_html, unsafe_allow_html=True)
+
+with st.container():
+    st.markdown(f"""
+    <div class="finding-grid">
+      <div class="finding-card">Smaller numbers beat deleted weights.</div>
+      <div class="finding-card">Only two layers are fragile (up and down), so we protect only those.</div>
+      <div class="finding-card">Our mixed recipe is {size_reduction:.0f}% smaller with {abs(ppl_change):.2f}% quality loss.</div>
+    </div>
+    """, unsafe_allow_html=True)
 
 with st.container():
     section(4, "Did compression break the model?", "Compare which next word the compressed variants predict, how often their choices agree with FP16, and what the stored text samples preserve.")
@@ -814,10 +814,16 @@ with st.container():
 with st.container():
     section(7, "What we proved / what we did not", "This study reports simulated compression behavior and calculated storage sizes, with some sizes checked against real packed files.")
     st.markdown("### What we measured vs what we did not")
-    st.write("**Measured:** model quality metrics and reference CPU dynamic INT8 results are reported from the project data files. Packed-file sizes were checked against analytic size estimates.")
-    st.write("**Analytic:** compression in the main PyTorch variants is simulated; sizes are calculated from the stored compression settings and verified against real packed files where available.")
-    st.write("**Not measured:** no on-device latency or energy was measured for the simulated variants.")
-    st.write("**Future work:** measure latency and energy on the intended phone or embedded hardware.")
+    evidence = [
+        ("measured", "Measured", "Real packed files, test perplexity, next-word agreement, and the reference CPU INT8 benchmark."),
+        ("calculated", "Calculated", "Analytic model sizes, state memory of 2.08 MB, and indicative device fit."),
+        ("future", "Not measured yet", "Phone latency, energy use, and battery impact. These need device testing."),
+    ]
+    evidence_html = '<div class="evidence-grid">' + ''.join(
+        f'<article class="evidence-card {tone}"><h3>{heading}</h3><p>{description}</p></article>'
+        for tone, heading, description in evidence
+    ) + '</div>'
+    st.markdown(evidence_html, unsafe_allow_html=True)
 
 if local_weights_available() and torch is not None:
     try:
