@@ -490,6 +490,10 @@ def render_figures_gallery():
             st.image(os.path.join(fig_dir, f_name), caption=f"Figure: {f_name}")
 
 
+def _set_budget_preset(value):
+    st.session_state["budget_slider"] = value
+
+
 def render_budget_advisor():
     st.markdown(
         '<div class="tab-intro">'
@@ -498,19 +502,18 @@ def render_budget_advisor():
         unsafe_allow_html=True
     )
 
+    st.session_state.setdefault("budget_slider", 25.0)
     preset_cols = st.columns(4)
     presets = [("Phone 1000 MB", 1000.0), ("Raspberry Pi 500 MB", 500.0),
                ("ESP32 8 MB", 8.0), ("Microcontroller 1 MB", 1.0)]
     for column, (label, value) in zip(preset_cols, presets):
         with column:
-            if st.button(label, key=f"budget_preset_{int(value)}"):
-                st.session_state["budget_slider"] = value
+            st.button(label, key=f"budget_preset_{int(value)}", on_click=_set_budget_preset, args=(value,))
 
     budget_mb = st.slider(
         "Select Hardware Storage Budget (MB)",
         min_value=1.0,
         max_value=1000.0,
-        value=25.0,
         step=0.1,
         key="budget_slider",
         help="Target storage budget on edge device or mobile RAM."
