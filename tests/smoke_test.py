@@ -21,6 +21,7 @@ from src.loader import (
     load_packed_check,
     load_dynamic_int8_cpu,
 )
+from src.decode import aggregate_topk, apply_repetition_penalty
 from src.metrics import (
     recommend_variant,
     generate_heatmap_tokens,
@@ -143,6 +144,24 @@ class TestCompressionLab(unittest.TestCase):
                 self.assertIn("0", samples[vname][p])
                 self.assertIn("1", samples[vname][p])
                 self.assertTrue(len(samples[vname][p]["0"]) > 20)
+
+
+    def test_09_topk_aggregation_aligns_variant_probabilities(self):
+        predictions = {
+            "FP16": [("city", 0.6), ("town", 0.3)],
+            "INT4": [("town", 0.5), ("city", 0.4)],
+        }
+        tokens, aligned = aggregate_topk(predictions, limit=2)
+        self.assertEqual(tokens, ["city", "town"])
+        self.assertEqual(aligned["FP16"], [0.6, 0.3])
+        self.assertEqual(aligned["INT4"], [0.4, 0.5])
+
+    def test_10_repetition_penalty_adjusts_recent_logits(self):
+        import torch
+        logits = torch.tensor([[2.0, -2.0, 1.0, 3.0]])
+        recent_ids = torch.tensor([[0, 1]])
+        adjusted = apply_repetition_penalty(logits, recent_ids, penalty=2.0, window=64)
+        self.assertEqual(adjusted.tolist(), [[1.0, -4.0, 1.0, 3.0]])
 
     def test_08_live_torch_acceptance(self):
         """

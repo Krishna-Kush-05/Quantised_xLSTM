@@ -7,6 +7,7 @@ import sys
 import json
 import csv
 import html
+import difflib
 from typing import Dict, Any, List, Optional
 
 import streamlit as st
@@ -42,6 +43,7 @@ from src.loader import (
     encode_prompt_ids,
     load_variant,
 )
+from src.decode import aggregate_topk
 from src.metrics import (
     generate_heatmap_tokens,
     render_heatmap_html,
@@ -195,166 +197,176 @@ def local_weights_available():
         and all(os.path.isfile(os.path.join("assets", "variants", f"{name}.pt")) for name in ORDERED_VARIANT_NAMES)
     )
 
+def _decode_topk(model, input_ids, tokenizer, variant_name):
+    """Return decoded top-five next-token probabilities for one model."""
+    if torch is None:
+        raise RuntimeError("PyTorch is not available")
+    model.eval()
+    with torch.no_grad():
+        logits = model(torch.tensor([input_ids], dtype=torch.long))[:, -1, :].float()
+        probabilities = torch.softmax(logits, dim=-1)[0]
+        values, indices = torch.topk(probabilities, k=min(5, probabilities.numel()))
+    return [
+        (tokenizer.decode([int(token_id)]).strip() or f"[{int(token_id)}]", float(probability))
+        for token_id, probability in zip(indices.tolist(), values.tolist())
+    ]
+
+
+def _render_prediction_chart(predictions):
+    tokens, aligned = aggregate_topk(predictions, limit=sum(len(items) for items in predictions.values()))
+    if go is None:
+        st.table([{"Next word": token, **{name: aligned[name][i] for name in aligned}} for i, token in enumerate(tokens)])
+        return
+    fig = go.Figure()
+    for model_name, probabilities in aligned.items():
+        fig.add_trace(go.Bar(name=model_name, y=tokens, x=probabilities, orientation="h"))
+    fig.update_layout(barmode="group", xaxis_title="Probability", yaxis_title="Next word", height=380,
+                      template="plotly_white", legend=dict(orientation="h"))
+    st.plotly_chart(fig, use_container_width=True)
+
+
+def _highlight_sample_difference(reference, candidate):
+    reference_words = reference.split()
+    candidate_words = candidate.split()
+    matcher = difflib.SequenceMatcher(a=reference_words, b=candidate_words, autojunk=False)
+    rendered = []
+    for operation, _, _, start, finish in matcher.get_opcodes():
+        words = candidate_words[start:finish]
+        if operation in ("replace", "insert"):
+            rendered.extend(f"<mark>{html.escape(word)}</mark>" for word in words)
+        else:
+            rendered.extend(html.escape(word) for word in words)
+    return " ".join(rendered)
+
+
+def _sample_for_prompt(variant_name, prompt):
+    variant_samples = samples_data.get(variant_name, {})
+    if prompt in variant_samples:
+        return variant_samples[prompt]
+    for stored_prompt, result in variant_samples.items():
+        if stored_prompt.lower().startswith(prompt.strip()[:15].lower()):
+            return result
+    return {}
+
+
 def render_playground():
-    st.markdown(
-        '<div class="tab-intro">'
-        'Interactive text generation sandbox to compare how different quantization and pruning variants complete prompts compared to the uncompressed FP16 baseline.'
-        '</div>',
-        unsafe_allow_html=True
+    prompt_options = list(samples_data.get("fp16", {}).keys()) or sample_prompts
+    prompt_mode = st.radio("Prompt source", ["Preset research prompt", "Custom text"], horizontal=True)
+    if prompt_mode == "Preset research prompt":
+        prompt_input = st.selectbox("Choose a prompt", prompt_options)
+    else:
+        prompt_input = st.text_area("Enter prompt text (up to 200 tokens)", value=prompt_options[0], height=90)
+
+    tokenizer = get_tokenizer("assets")
+    raw_prompt_ids = tokenizer.encode(prompt_input).ids
+    prompt_tokens = list(raw_prompt_ids[:200])
+    if len(raw_prompt_ids) > 200:
+        st.caption("The prompt is truncated to 200 tokens for inference.")
+
+    compressed_options = [name for name in ORDERED_VARIANT_NAMES if name != "fp16" and name in variants_dict]
+    default_compressed = [name for name in ("gptq_int4", "sparsegpt_75") if name in compressed_options]
+    selected_variants = st.multiselect(
+        "Choose two compressed variants", compressed_options, default=default_compressed,
+        max_selections=2, format_func=lambda name: variants_dict[name]["label"]
     )
 
-    col_ctrl1, col_ctrl2 = st.columns([3, 2])
-
-    with col_ctrl1:
-        # Prompt selection or manual input
-        prompt_mode = st.radio(
-            "Select Prompt Source",
-            ["Preset Research Prompts", "Custom Input Text"],
-            horizontal=True,
-            index=0
-        )
-        if prompt_mode == "Preset Research Prompts":
-            prompt_input = st.selectbox(
-                "Choose Stored Prompt",
-                sample_prompts,
-                index=0
-            )
+    st.subheader("Next-word prediction")
+    run_prediction = st.button("Compare next-word predictions", type="primary")
+    show_measured_fallback = not local_weights_available() or torch is None
+    if local_weights_available() and torch is not None and run_prediction:
+        if len(selected_variants) != 2:
+            st.info("Choose two compressed variants to compare with FP16.")
         else:
-            prompt_input = st.text_area(
-                "Enter Prompt Text",
-                value="The history of the city",
-                height=100,
-                help="Prompt will be truncated to 200 tokens (model context window is 256)."
-            )
+            try:
+                tokenizer = get_tokenizer("assets")
+                model_names = ["fp16", *selected_variants]
+                predictions = {}
+                for name in model_names:
+                    model = load_variant(name, "assets")
+                    predictions[variants_dict[name]["label"]] = _decode_topk(model, prompt_tokens, tokenizer, name)
+                _render_prediction_chart(predictions)
+                fp16_top = predictions[variants_dict["fp16"]["label"]][0][0]
+                for name in selected_variants:
+                    label = variants_dict[name]["label"]
+                    same = predictions[label][0][0] == fp16_top
+                    verdict = "predicts the same top word as the original" if same else "predicts a different top word from the original"
+                    st.write(f"{label} {verdict}.")
+            except Exception:
+                st.info("Live prediction could not load on this machine. Showing the recorded test-set results.")
+                show_measured_fallback = True
 
-    with col_ctrl2:
-        demo_mode = st.checkbox(
-            "⚡ Demo mode (instant precomputed completions from samples.json)",
-            value=True,
-            help="Instantly loads verified 60-token generations for the 8 research prompts and seeds 0/1."
-        )
-
-        variant_options = [k for k in ORDERED_VARIANT_NAMES if k in variants_dict]
-        default_variants = [v for v in ["fp16", "gptq_int4", "sparsegpt_75"] if v in variant_options]
-
-        selected_variants = st.multiselect(
-            "Select Variants to Compare (max 4)",
-            options=variant_options,
-            default=default_variants,
-            max_selections=4,
-            format_func=lambda x: f"{variants_dict[x]['label']} ({variants_dict[x]['size_mb']:.1f} MB)"
-        )
-
-    # Generation Hyperparameter Sliders
-    col_sl1, col_sl2, col_sl3 = st.columns(3)
-    with col_sl1:
-        n_new = st.slider("New Tokens to Generate", min_value=10, max_value=60, value=40, step=5)
-    with col_sl2:
-        temperature = st.slider("Sampling Temperature", min_value=0.1, max_value=1.5, value=0.8, step=0.05)
-    with col_sl3:
-        seed = st.number_input("Random Seed", min_value=0, max_value=9999, value=0, step=1)
-
-    btn_generate = st.button("🚀 Generate Completions", type="primary", use_container_width=True)
-
-    if btn_generate or st.session_state.get("has_run_gen", False):
-        st.session_state["has_run_gen"] = True
-
-        if not prompt_input.strip():
-            st.error("Please enter a non-empty prompt.")
-        elif not selected_variants:
-            st.warning("Please select at least one variant to inspect.")
+    if show_measured_fallback:
+        names = ["fp16", *selected_variants]
+        metric_rows = []
+        for name in names:
+            meta = variants_dict[name]
+            metric_rows.append({
+                "Variant": meta["label"],
+                "Top-1 agreement (%)": meta["top1_agreement"],
+                "Top-5 accuracy (%)": meta["top5_acc"],
+                "KL divergence": meta["kl_vs_fp16"],
+            })
+        if go is not None:
+            fig = go.Figure()
+            for metric in ("Top-1 agreement (%)", "Top-5 accuracy (%)", "KL divergence"):
+                fig.add_trace(go.Bar(name=metric, y=[row["Variant"] for row in metric_rows],
+                                     x=[row[metric] for row in metric_rows], orientation="h"))
+            fig.update_layout(barmode="group", height=300, template="plotly_white", legend=dict(orientation="h"))
+            st.plotly_chart(fig, use_container_width=True)
         else:
-            tokenizer = get_tokenizer("assets")
-            input_ids = encode_prompt_ids(tokenizer, prompt_input, max_tokens=200)
+            st.table(metric_rows)
+        st.caption("Live prediction needs the model weights; showing measured results over the full test set.")
 
-            # Check if input was truncated
-            raw_ids = tokenizer.encode(prompt_input).ids if hasattr(tokenizer.encode(prompt_input), "ids") else []
-            if len(raw_ids) > 200:
-                st.info(f"Input prompt was truncated from {len(raw_ids)} tokens to 200 tokens to fit model context (ctx=256).")
+    st.subheader("Agreement with the original")
+    agreement_rows = sorted(variants_dict.items(), key=lambda item: item[1]["top1_agreement"])
+    if go is not None:
+        fig = go.Figure()
+        for family in sorted({meta.get("family", "") for _, meta in agreement_rows}):
+            family_rows = [(name, meta) for name, meta in agreement_rows if meta.get("family", "") == family]
+            fig.add_trace(go.Bar(
+                name=family,
+                y=[meta["label"] for _, meta in family_rows],
+                x=[meta["top1_agreement"] for _, meta in family_rows],
+                orientation="h",
+            ))
+        fig.update_layout(barmode="group", xaxis_title="Same next-word choice as FP16 (%)",
+                          yaxis_title="Variant", height=430, template="plotly_white",
+                          legend=dict(orientation="h"))
+        st.plotly_chart(fig, use_container_width=True)
+    else:
+        st.table([{"Variant": meta["label"], "Agreement (%)": meta["top1_agreement"]} for _, meta in agreement_rows])
 
-            completions = {}
-            progress_bar = st.progress(0.0)
-            status_text = st.empty()
+    with st.expander("See full text samples (small model, so plain text is expected)", expanded=False):
+        st.caption("A 25M-parameter model trained on 120M tokens writes simple text. The question is whether compression changes it.")
+        seed_key = "0"
+        sample_names = ["fp16", *selected_variants]
+        samples_by_name = {name: _sample_for_prompt(name, prompt_input).get(seed_key, "") for name in sample_names}
+        if any(not text for name, text in samples_by_name.items() if name != "fp16"):
+            st.info("A stored completion was not found for this custom prompt. Showing the closest stored prompt when available.")
+        reference = samples_by_name.get("fp16", "")
+        cols = st.columns(len(sample_names))
+        for index, name in enumerate(sample_names):
+            with cols[index]:
+                st.markdown(f"**{variants_dict[name]['label']}**")
+                displayed = reference if name == "fp16" else _highlight_sample_difference(reference, samples_by_name[name])
+                st.markdown(displayed or "No stored completion is available.", unsafe_allow_html=True)
 
-            for idx, var_name in enumerate(selected_variants):
-                status_text.text(f"Processing variant {idx+1}/{len(selected_variants)}: {variants_dict[var_name]['label']}...")
-                progress_bar.progress((idx) / len(selected_variants))
-
-                text_out = ""
-                # Check if demo mode can provide precomputed completion
-                used_demo = False
-                if demo_mode:
-                    seed_str = str(seed if seed in [0, 1] else 0)
-                    # Match prompt
-                    cleaned_prompt = prompt_input.strip()
-                    if var_name in samples_data and cleaned_prompt in samples_data[var_name]:
-                        sample_obj = samples_data[var_name][cleaned_prompt]
-                        text_out = sample_obj.get(seed_str, sample_obj.get("0", ""))
-                        used_demo = True
-                    elif var_name in samples_data:
-                        # Fallback to closest prompt if slightly modified
-                        for p_key in samples_data[var_name]:
-                            if p_key.lower().startswith(cleaned_prompt[:15].lower()):
-                                text_out = samples_data[var_name][p_key].get(seed_str, "")
-                                used_demo = True
-                                break
-
-                # Live generation if torch is available and not satisfied by demo mode
-                if not used_demo:
-                    if torch is not None and local_weights_available():
-                        try:
-                            from src.model import generate as live_generate
-                            model = load_variant(var_name, "assets")
-                            torch.manual_seed(seed)
-                            idx_tensor = torch.tensor([input_ids], dtype=torch.long)
-                            gen_out = live_generate(
-                                model=model,
-                                idx=idx_tensor,
-                                n_new=n_new,
-                                device=torch.device("cpu"),
-                                temperature=temperature,
-                                top_k=40
-                            )
-                            new_ids = gen_out[0].tolist()
-                            text_out = tokenizer.decode(new_ids)
-                        except Exception:
-                            st.info("Live model weights are unavailable. Showing the precomputed demo output where available.")
-                            text_out = "[Live weights are unavailable for this prompt. Enable Demo mode for precomputed outputs.]"
-                    else:
-                        st.info("Local model weights are unavailable. Use Demo mode to view precomputed completions.")
-                        text_out = "[No precomputed completion matches this prompt, and local model weights are unavailable.]"
-
-                completions[var_name] = text_out
-
-            progress_bar.progress(1.0)
-            status_text.text("Generation complete!")
-
-            # Side-by-side rendering in columns
-            cols = st.columns(len(selected_variants))
-            for i, var_name in enumerate(selected_variants):
-                v_meta = variants_dict[var_name]
-                family = v_meta.get("family", "quantization")
-                badge_class = f"badge-{family}" if family in ["quant", "prune", "mixed", "baseline"] else "badge-quant"
-
-                with cols[i]:
-                    st.markdown(f"""
-                    <div class="variant-card">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                            <h4 style="margin:0; font-size:1.1rem; color:#0f172a;">{v_meta['label']}</h4>
-                            <span class="{badge_class}">{family.upper()}</span>
-                        </div>
-                        <div style="font-size:0.85rem; color:#475569; margin-bottom:12px; line-height:1.6;">
-                            📦 <strong>Size:</strong> {v_meta['size_mb']:.2f} MB<br/>
-                            📉 <strong>Test PPL:</strong> {v_meta['ppl_test']:.2f}<br/>
-                            🤝 <strong>Agreement w/ FP16:</strong> {v_meta.get('top1_agreement', 0.0):.1f}%
-                        </div>
-                        <hr style="margin:8px 0; border:0; border-top:1px solid #f1f5f9;"/>
-                        <div style="font-size:0.92rem; line-height:1.6; color:#1e293b; background-color:#f8fafc; padding:10px; border-radius:6px; min-height:140px; font-family:serif;">
-                            {html.escape(completions.get(var_name, ''))}
-                        </div>
-                    </div>
-                    """, unsafe_allow_html=True)
-
+        greedy = st.checkbox("Greedy", value=False)
+        if st.button("Generate live completions"):
+            if not local_weights_available() or torch is None:
+                st.info("Live generation needs local model weights. The stored completions above are available without them.")
+            else:
+                try:
+                    from src.decode import generate as decode_generate
+                    tokenizer = get_tokenizer("assets")
+                    ids = torch.tensor([prompt_tokens], dtype=torch.long)
+                    for name in sample_names:
+                        model = load_variant(name, "assets")
+                        output = decode_generate(model, ids, n_new=60, device="cpu", temperature=0.5, top_k=40,
+                                                 top_p=0.9, repetition_penalty=1.15, greedy=greedy)
+                        st.write(f"{variants_dict[name]['label']}: {tokenizer.decode(output[0].tolist())}")
+                except Exception:
+                    st.info("Live generation is unavailable. The stored completions remain available above.")
 
 def render_heatmap():
     st.markdown(
@@ -788,7 +800,7 @@ with st.container():
     steps[3].markdown("**Compare trade-offs**\n\nReview size against quality and sensitivity evidence.")
 
 with st.container():
-    section(4, "Did compression break the model?", "Compare precomputed completions for the FP16 reference and selected compressed variants; this playground opens in demo mode.")
+    section(4, "Did compression break the model?", "Compare which next word the compressed variants predict, how often their choices agree with FP16, and what the stored text samples preserve.")
     render_playground()
 
 with st.container():
@@ -806,6 +818,23 @@ with st.container():
     st.write("**Analytic:** compression in the main PyTorch variants is simulated; sizes are calculated from the stored compression settings and verified against real packed files where available.")
     st.write("**Not measured:** no on-device latency or energy was measured for the simulated variants.")
     st.write("**Future work:** measure latency and energy on the intended phone or embedded hardware.")
+
+if local_weights_available() and torch is not None:
+    try:
+        example_prompt = model_config.get("prompts", sample_prompts)[0]
+        example_heatmap = generate_heatmap_tokens(
+            tokenizer=get_tokenizer("assets"),
+            text=example_prompt,
+            fp16_model=load_variant("fp16", "assets"),
+            var_model=load_variant("gptq_int4", "assets"),
+            variant_name="gptq_int4",
+            variant_meta=variants_dict["gptq_int4"],
+            fp16_meta=variants_dict["fp16"],
+        )
+        st.caption(f"Inline damage example from the stored prompt: {example_prompt}")
+        st.markdown(render_heatmap_html(example_heatmap), unsafe_allow_html=True)
+    except Exception:
+        st.info("The inline damage example is unavailable because the local model weights could not be loaded.")
 
 with st.container():
     section(8, "Appendix", "Open a topic for token-level damage, supporting analysis tables, measurement records, definitions, or figures.")
