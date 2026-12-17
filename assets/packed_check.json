@@ -1,0 +1,23 @@
+{
+ "gptq_int8": {
+  "packed_file_mb": 31.879319,
+  "analytic_mb": 31.817536,
+  "ppl_in_memory": 37.654739213423944,
+  "ppl_from_packed_file": 37.65469608318586,
+  "ppl_exported_variant": 37.655314792440855
+ },
+ "gptq_int4": {
+  "packed_file_mb": 22.525079,
+  "analytic_mb": 22.390216,
+  "ppl_in_memory": 38.13277325248816,
+  "ppl_from_packed_file": 38.1327456665131,
+  "ppl_exported_variant": 38.135337302740474
+ },
+ "mixed_updown": {
+  "packed_file_mb": 25.622291,
+  "analytic_mb": 25.510984,
+  "ppl_in_memory": 37.665128734210136,
+  "ppl_from_packed_file": 37.66509366545062,
+  "ppl_exported_variant": 37.66453711094773
+ }
+}

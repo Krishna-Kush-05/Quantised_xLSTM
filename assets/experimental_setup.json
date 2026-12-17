@@ -1,0 +1,28 @@
+{
+ "model_tag": "main25",
+ "trained": {
+  "run": "main25",
+  "steps": 7324,
+  "tokens": 119996416,
+  "lr": 0.0005,
+  "params": {
+   "total": 25043768,
+   "embedding": 6291456,
+   "block_linear": 18708480,
+   "other": 43832
+  },
+  "val_ppl": 37.31180752898159,
+  "test_ppl": 37.65207431149169,
+  "ood_ppl": 1102.66057938211,
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130"
+ },
+ "calibration": "128 random 256-token windows from the WikiText-103 training split (different random set per seed)",
+ "group_size": 128,
+ "quantizer": "asymmetric min-max, group-wise, fp16 scale + b-bit zero point per group",
+ "eval": "perplexity over non-overlapping 256-token windows, fp32, WikiText-103 test + AG News test (out-of-domain)",
+ "fidelity": "SNR and cosine similarity of each block's output vs the FP model on 64 validation windows",
+ "size_convention": "baseline = all parameters FP16; embeddings/norms/conv/biases stay FP16 in every setting; pruning size reported with and without a 1-bit/weight mask",
+ "torch": "2.14.1+cu130",
+ "gpu": "Tesla T4"
+}

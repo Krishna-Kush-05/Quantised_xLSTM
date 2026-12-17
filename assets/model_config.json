@@ -1,0 +1,38 @@
+{
+ "cfg": {
+  "vocab_size": 16384,
+  "d_model": 384,
+  "n_layers": 7,
+  "n_heads": 4,
+  "proj_factor": 2,
+  "conv_k": 4,
+  "ctx": 256
+ },
+ "prompts": [
+  "The history of the city",
+  "In 1990 , the",
+  "The river flows",
+  "The government announced",
+  "The album was released",
+  "During the war ,",
+  "The species is found",
+  "The university was founded"
+ ],
+ "trained": {
+  "run": "main25",
+  "steps": 7324,
+  "tokens": 119996416,
+  "lr": 0.0005,
+  "params": {
+   "total": 25043768,
+   "embedding": 6291456,
+   "block_linear": 18708480,
+   "other": 43832
+  },
+  "val_ppl": 37.31180752898159,
+  "test_ppl": 37.65207431149169,
+  "ood_ppl": 1102.66057938211,
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130"
+ }
+}

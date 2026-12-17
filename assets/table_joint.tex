@@ -1,0 +1,10 @@
+\begin{tabular}{lrrrrrrr}
+\toprule
+label & ppl_test & ppl_std & ppl_ood & snr_dB & cosine & size_MB & size_MB_no_mask \\
+\midrule
+SparseGPT 25% + INT4 & 38.40 & 0.01 & 1128.71 & 19.36 & 0.99 & 22.39 & 20.05 \\
+SparseGPT 25% + INT8 & 38.02 & 0.01 & 1116.68 & 22.42 & 1.00 & 29.48 & 27.14 \\
+SparseGPT 50% + INT4 & 42.05 & 0.05 & 1203.88 & 12.09 & 0.97 & 20.05 & 17.71 \\
+SparseGPT 50% + INT8 & 41.67 & 0.13 & 1199.62 & 12.42 & 0.97 & 24.80 & 22.46 \\
+\bottomrule
+\end{tabular}

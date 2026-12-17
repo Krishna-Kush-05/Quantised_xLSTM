@@ -1,0 +1,15 @@
+,min,max,std
+block0 igate,-7.12,2.54,1.46
+block0 fgate,-11.31,13.69,4.41
+block1 igate,-2.15,0.97,0.54
+block1 fgate,-9.2,8.41,3.16
+block2 igate,-4.13,0.86,0.58
+block2 fgate,-5.44,10.52,2.99
+block3 igate,-6.37,1.83,1.59
+block3 fgate,-8.77,9.78,3.41
+block4 igate,-3.56,1.51,0.6
+block4 fgate,-5.62,10.65,2.28
+block5 igate,-3.83,1.63,0.69
+block5 fgate,-10.0,10.03,3.97
+block6 igate,-2.02,1.44,0.38
+block6 fgate,-6.44,5.77,2.09

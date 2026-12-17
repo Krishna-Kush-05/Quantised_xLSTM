@@ -1,0 +1,25 @@
+# Large model weights (per specification)
+assets/variants/
+assets/*.pt
+
+# Python virtual environment and bytecode
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment variables and OS files
+.env
+.DS_Store
+Thumbs.db
+.venv/
+.streamlit/secrets.toml
+assets/base_nonblock.pt
+*.pt
+*.bin
+*.safetensors

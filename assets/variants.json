@@ -1,0 +1,240 @@
+{
+ "fp16": {
+  "name": "fp16",
+  "label": "FP16 baseline",
+  "family": "baseline",
+  "size_mb": 50.087536,
+  "size_mb_nomask": 50.087536,
+  "base_mb": 50.087536,
+  "ratio": 1.0,
+  "ppl_test": 37.65199184024991,
+  "ppl_ood": 1102.572553108436,
+  "kl_vs_fp16": 0.0,
+  "top1_agreement": 100.0,
+  "top1_acc": 36.077880859375,
+  "top5_acc": 57.18994140625,
+  "gpu": {
+   "prefill_ms": 11.484050750732422,
+   "gen_tok_s": 74.57614997593801,
+   "gen_tok_s_std": 8.281457297889036
+  },
+  "cpu": {
+   "prefill_ms": 249.67293739318848,
+   "gen_tok_s": 10.065483630878587,
+   "gen_tok_s_std": 3.6650054864350934
+  },
+  "judged_ppl": 6.440835114297206,
+  "distinct2": 0.7489406779661016
+ },
+ "gptq_int8": {
+  "name": "gptq_int8",
+  "label": "GPTQ INT8",
+  "family": "quantization",
+  "size_mb": 31.817536,
+  "size_mb_nomask": 31.817536,
+  "base_mb": 50.087536,
+  "ratio": 1.5742116548559888,
+  "ppl_test": 37.655314792440855,
+  "ppl_ood": 1103.4333231875419,
+  "kl_vs_fp16": 4.058687272845418e-05,
+  "top1_agreement": 99.578857421875,
+  "top1_acc": 36.06109619140625,
+  "top5_acc": 57.2021484375,
+  "gpu": {
+   "prefill_ms": 10.944223403930664,
+   "gen_tok_s": 85.26596556923529,
+   "gen_tok_s_std": 0.3148166315417459
+  },
+  "judged_ppl": 6.557216566090595,
+  "distinct2": 0.7658898305084746,
+  "packed_file_mb": 31.879319
+ },
+ "gptq_int4": {
+  "name": "gptq_int4",
+  "label": "GPTQ INT4",
+  "family": "quantization",
+  "size_mb": 22.390216,
+  "size_mb_nomask": 22.390216,
+  "base_mb": 50.087536,
+  "ratio": 2.237027816078237,
+  "ppl_test": 38.135337302740474,
+  "ppl_ood": 1111.2333963919448,
+  "kl_vs_fp16": 0.011957482900470495,
+  "top1_agreement": 93.1396484375,
+  "top1_acc": 35.8612060546875,
+  "top5_acc": 57.04345703125,
+  "gpu": {
+   "prefill_ms": 11.008965969085693,
+   "gen_tok_s": 70.97334245028384,
+   "gen_tok_s_std": 3.6871816896865726
+  },
+  "cpu": {
+   "prefill_ms": 206.8040370941162,
+   "gen_tok_s": 20.715299130968297,
+   "gen_tok_s_std": 0.005516270025841763
+  },
+  "judged_ppl": 7.98409786226317,
+  "distinct2": 0.8209745762711864,
+  "packed_file_mb": 22.525079
+ },
+ "gptq_int3": {
+  "name": "gptq_int3",
+  "label": "GPTQ INT3",
+  "family": "quantization",
+  "size_mb": 20.033386,
+  "size_mb_nomask": 20.033386,
+  "base_mb": 50.087536,
+  "ratio": 2.5002032107802443,
+  "ppl_test": 39.97739361663399,
+  "ppl_ood": 1153.2416662557246,
+  "kl_vs_fp16": 0.05916919803712517,
+  "top1_agreement": 85.44921875,
+  "top1_acc": 35.2203369140625,
+  "top5_acc": 56.500244140625,
+  "gpu": {
+   "prefill_ms": 14.305472373962402,
+   "gen_tok_s": 77.27435921618883,
+   "gen_tok_s_std": 8.639252630121838
+  },
+  "judged_ppl": 8.698399425641878,
+  "distinct2": 0.8326271186440678
+ },
+ "awq_int4": {
+  "name": "awq_int4",
+  "label": "AWQ-lite INT4",
+  "family": "quantization",
+  "size_mb": 22.390216,
+  "size_mb_nomask": 22.390216,
+  "base_mb": 50.087536,
+  "ratio": 2.237027816078237,
+  "ppl_test": 38.38803737373511,
+  "ppl_ood": 1132.827147172044,
+  "kl_vs_fp16": 0.01902832934865728,
+  "top1_agreement": 91.24603271484375,
+  "top1_acc": 35.85968017578125,
+  "top5_acc": 56.9183349609375,
+  "gpu": {
+   "prefill_ms": 10.779547691345215,
+   "gen_tok_s": 86.11802911987267,
+   "gen_tok_s_std": 1.0466784769822486
+  },
+  "judged_ppl": 8.61903062490751,
+  "distinct2": 0.8633474576271186
+ },
+ "mixed_updown": {
+  "name": "mixed_updown",
+  "label": "Mixed (up+down @8, rest @4)",
+  "family": "mixed precision",
+  "size_mb": 25.510984,
+  "size_mb_nomask": 25.510984,
+  "base_mb": 50.087536,
+  "ratio": 1.9633713854393073,
+  "ppl_test": 37.66453711094773,
+  "ppl_ood": 1101.7782203062504,
+  "kl_vs_fp16": 0.0003820093861577334,
+  "top1_agreement": 98.8006591796875,
+  "top1_acc": 36.0565185546875,
+  "top5_acc": 57.2052001953125,
+  "gpu": {
+   "prefill_ms": 11.204338073730469,
+   "gen_tok_s": 85.79961846626476,
+   "gen_tok_s_std": 1.3418124595519811
+  },
+  "judged_ppl": 6.507584324743499,
+  "distinct2": 0.7786016949152542,
+  "packed_file_mb": 25.622291
+ },
+ "sparsegpt_50": {
+  "name": "sparsegpt_50",
+  "label": "SparseGPT 50%",
+  "family": "pruning",
+  "size_mb": 33.717616,
+  "size_mb_nomask": 31.379056,
+  "base_mb": 50.087536,
+  "ratio": 1.4855005169997784,
+  "ppl_test": 41.550951107371404,
+  "ppl_ood": 1210.0119069215323,
+  "kl_vs_fp16": 0.10070584062486887,
+  "top1_agreement": 81.4544677734375,
+  "top1_acc": 34.515380859375,
+  "top5_acc": 55.94635009765625,
+  "gpu": {
+   "prefill_ms": 10.826027393341064,
+   "gen_tok_s": 84.94204249959476,
+   "gen_tok_s_std": 0.9469963912628331
+  },
+  "cpu": {
+   "prefill_ms": 210.36310195922852,
+   "gen_tok_s": 21.08217216091984,
+   "gen_tok_s_std": 0.02331934338110564
+  },
+  "judged_ppl": 9.282556144584856,
+  "distinct2": 0.8347457627118644
+ },
+ "wanda_50": {
+  "name": "wanda_50",
+  "label": "Wanda 50%",
+  "family": "pruning",
+  "size_mb": 33.717616,
+  "size_mb_nomask": 31.379056,
+  "base_mb": 50.087536,
+  "ratio": 1.4855005169997784,
+  "ppl_test": 44.95252347659041,
+  "ppl_ood": 1391.6059864525862,
+  "kl_vs_fp16": 0.17679924378171563,
+  "top1_agreement": 75.39215087890625,
+  "top1_acc": 33.8104248046875,
+  "top5_acc": 55.01861572265625,
+  "gpu": {
+   "prefill_ms": 20.43081521987915,
+   "gen_tok_s": 39.43914714084352,
+   "gen_tok_s_std": 21.293367563114078
+  },
+  "judged_ppl": 9.374395939096413,
+  "distinct2": 0.8252118644067797
+ },
+ "sparsegpt_75": {
+  "name": "sparsegpt_75",
+  "label": "SparseGPT 75%",
+  "family": "pruning",
+  "size_mb": 24.363376,
+  "size_mb_nomask": 22.024816,
+  "base_mb": 50.087536,
+  "ratio": 2.0558536715108775,
+  "ppl_test": 81.98134179918299,
+  "ppl_ood": 2355.9578000182883,
+  "kl_vs_fp16": 0.7754367552697659,
+  "top1_agreement": 53.73077392578125,
+  "top1_acc": 25.885009765625,
+  "top5_acc": 47.13287353515625,
+  "gpu": {
+   "prefill_ms": 11.52951717376709,
+   "gen_tok_s": 88.01740343985557,
+   "gen_tok_s_std": 0.45082104139754225
+  },
+  "judged_ppl": 23.915671064926244,
+  "distinct2": 0.8485169491525424
+ },
+ "wanda_75": {
+  "name": "wanda_75",
+  "label": "Wanda 75%",
+  "family": "pruning",
+  "size_mb": 24.363376,
+  "size_mb_nomask": 22.024816,
+  "base_mb": 50.087536,
+  "ratio": 2.0558536715108775,
+  "ppl_test": 213.79655060748914,
+  "ppl_ood": 3894.927377644463,
+  "kl_vs_fp16": 1.7115794196724892,
+  "top1_agreement": 34.6282958984375,
+  "top1_acc": 17.938232421875,
+  "top5_acc": 36.1785888671875,
+  "gpu": {
+   "prefill_ms": 11.036849021911621,
+   "gen_tok_s": 87.24190990858165,
+   "gen_tok_s_std": 1.4583862605699844
+  },
+  "judged_ppl": 57.77284567439319,
+  "distinct2": 0.711864406779661
+ }
+}

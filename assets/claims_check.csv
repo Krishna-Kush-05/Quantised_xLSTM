@@ -1,0 +1,13 @@
+claim,base_paper_found,our_xlstm_result,evidence
+Quantization beats pruning (8-bit vs 50% sparsity),yes,SUPPORTED,best quant AWQ-lite INT8: 37.65 | best prune SparseGPT 50%: 41.55 | baseline 37.65
+Quantization beats pruning (4-bit vs 75% sparsity),yes,SUPPORTED,best quant GPTQ INT4: 38.13 | best prune SparseGPT 75%: 81.79 | baseline 37.65
+AWQ is the best quantizer (4-bit),yes (AWQ > GPTQ > RTN),NOT SUPPORTED,"ppl at INT4: RTN INT4 38.43, GPTQ INT4 38.13, AWQ-lite INT4 38.39"
+SparseGPT beats Wanda (50% sparsity),yes (opposite of large models),SUPPORTED,SparseGPT 41.55 vs Wanda 44.93
+SparseGPT beats Wanda (75% sparsity),yes (opposite of large models),SUPPORTED,SparseGPT 81.79 vs Wanda 215.17
+Unstructured beats 2:4 (SparseGPT),yes,SUPPORTED,SparseGPT 50% unstructured 41.55 vs 2:4 46.88
+Unstructured beats 2:4 (Wanda),yes,SUPPORTED,Wanda 50% unstructured 44.93 vs 2:4 58.55
+Compressed 25M beats a small12 trained from scratch (similar size),yes,SUPPORTED,AWQ-lite INT8: 37.65 at 31.8 MB vs small12: 44.08 at 25.1 MB
+Compressed 25M beats a small6 trained from scratch (similar size),yes,SUPPORTED,GPTQ INT4: 38.13 at 22.4 MB vs small6: 53.76 at 13.1 MB
+Mixed precision (our fix) beats uniform INT4,not in base paper (our contribution),SUPPORTED,"Mixed: down+up+v @8, rest @4: 37.66 at 27.6 MB | uniform INT4 38.13 at 22.4 MB | uniform INT8 37.65 at 31.8 MB"
+Most fragile xLSTM layer type (GPTQ INT4),not in base paper (our contribution),n/a (missing data),down (+0.25 ppl); least: igate (+-0.00)
+Pruning hurts out-of-domain text more than in-domain (relative to quantization),yes (analogue of paper's multilingual result),NOT SUPPORTED,extra OOD degradation beyond in-domain: SparseGPT 75% -0.09 vs GPTQ INT4 -0.00
