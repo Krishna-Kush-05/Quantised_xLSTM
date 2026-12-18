@@ -9,54 +9,89 @@ app_file: app.py
 pinned: false
 ---
 
-
-# 🔬 Compression Lab: xLSTM 25M Language Model Compression Benchmark
+# Compression Lab: xLSTM Language Model
 
 ### Quantised_xLSTM
 
-A guided five-tab research demo about what compression preserves, what changes, and how model size relates to device memory. It compares a small xLSTM reference with quantized, pruned, and mixed variants using recorded evaluation results and optional local inference.
+An interactive research page for examining what model compression preserves, how it changes measured quality, and which recorded variants fit a device storage budget. The experiment uses a small xLSTM language model and compares its original form with quantized, pruned, and mixed-precision variants.
 
-## What the demo shows
+## Explore the experiment
 
-The tabs are designed to stay compact and focus on interaction:
+The app is arranged as five tabs:
 
-1. **Overview:** the device-memory problem, three calculated headline values, and the experiment flow.
-2. **Shrink it yourself:** select a method and prompt, inspect recorded size, agreement, and confusion score, compare the interactive size-quality plot, and review stored text samples. Live next-word predictions require local checkpoints.
-3. **See the damage:** token-level damage analysis requires local checkpoints. Without them, the app explains that the token map is unavailable and shows the recorded component-sensitivity results instead.
-4. **Will it fit my device?:** choose a device budget and get the unchanged recommendation based on recorded size and quality metrics.
-5. **Evidence:** measured packed-file and CPU reference results, calculated estimates, claims checks, and optional detail expanders.
+1. **Overview** — why model size matters for phones and embedded boards, the experiment flow, and three values calculated from the recorded variant data.
+2. **Shrink it yourself** — select up to four methods, choose one of the prompts and runs from `samples.json`, and compare recorded completions, size, confusion score, and agreement. Changed words are highlighted against the original. Results appear after selecting **Compare methods**.
+3. **See the damage** — compare recorded quality, agreement, top-five accuracy, size savings, sample text, and layer sensitivity. Sensitivity charts use `sens.jsonl`; the layer diagram and gate table use their recorded data.
+4. **Will it fit my device?** — use the Budget Advisor to find the best recorded variant under a storage limit.
+5. **Evidence** — review the measured, calculated, and not-yet-measured results, with detailed tables, packed-file checks, claims, and figures in expanders.
 
-## Simulation and measurement note
+## What we measured and what we did not
 
-The main compression methods are **simulated in PyTorch**: model weights run as ordinary floating-point tensors. Model sizes are calculated from the compression settings, with selected estimates checked against real packed files. The CPU dynamic INT8 result is a separate reference measurement. The project did not measure latency, energy use, or battery impact on a phone or embedded board.
+Compression is **simulated in PyTorch**: the compressed variants are represented as ordinary floating-point tensors. Variant sizes are calculated from the recorded compression settings, with selected estimates checked against real packed files. Perplexity, agreement, and the CPU INT8 reference come from recorded experiment results.
 
-The app reports SparseGPT 75% test perplexity as **81.98 for the app's single-seed result**. The paper reports **81.80 as its three-seed mean**; these figures describe different evaluation summaries.
+The experiment did **not** measure latency, energy use, or battery impact on a phone or embedded board. Device fit is an estimate based on the recorded model size and the selected storage budget.
 
-## Run the app
+SparseGPT 75% test perplexity is **81.98 for the app's single-seed result**. The paper reports **81.80 as a three-seed mean**; these are different evaluation summaries.
 
-Install the listed dependencies and start Streamlit:
+## Run locally
+
+Python 3 and the packages listed in `requirements.txt` are needed. From the repository root:
 
 ```bash
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+```
+
+Activate the environment and install the project requirements:
+
+```powershell
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+```
+
+```bash
+# macOS / Linux
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Start the app:
+
+```bash
 streamlit run app.py
 ```
 
-The app works without model weights or internet access. Recorded metrics, precomputed text samples, the budget advisor, sensitivity results, claims, and measurement tables remain available. In this checkout, prompt-specific next-word probabilities and token-level damage are unavailable because the checkpoint files and recorded token-level data are absent. Live prediction and token-level analysis require the base checkpoint and all ten local variant checkpoints; the app does not download weights automatically:
+## Running without checkpoints
 
-- `assets/base_nonblock.pt`
-- `assets/variants/<variant-name>.pt`
+The app starts without model weights and does not require internet access. Recorded metrics, prompt samples, text comparisons, sensitivity results, budget recommendations, claims, and measurement tables remain usable.
 
-The loader recognizes `WEIGHTS_REPO` for workflows that explicitly call `ensure_weights_available`; that helper can retrieve missing weights from Hugging Face. The Streamlit UI only enters live inference when its required local checkpoint files are present, so setting `WEIGHTS_REPO` alone does not make the UI download weights.
+Live next-word prediction and token-level comparison require the base checkpoint and every variant checkpoint to be present locally:
 
-## Run tests
+```text
+assets/base_nonblock.pt
+assets/variants/<variant-name>.pt
+```
+
+If checkpoints are missing, the app does not invent predictions or token scores. The live token-level comparison is only attempted after the required files are present and load successfully.
+
+`WEIGHTS_REPO` is recognized by the optional `ensure_weights_available` helper for workflows that explicitly call it. The Streamlit interface does not download checkpoints automatically; setting `WEIGHTS_REPO` alone does not enable live inference.
+
+## Tests
+
+Run the smoke and UI data tests from the repository root:
 
 ```bash
 python -m unittest tests.smoke_test tests.test_ui_data
 ```
 
-The tests cover the recorded assets, budget recommendations, heatmap helpers, decoding helpers, calculated overview values, preset-budget behavior, variant ordering, and the five-tab no-weights state.
+The tests cover recorded assets, the unchanged budget recommendation logic, decoding helpers, headline values, prompt matching, click-to-run comparisons, damage results, and the no-checkpoint interface.
+
+## Project files
+
+- `app.py` — Streamlit interface and recorded-data presentation.
+- `src/` — model loading, decoding, and evaluation helpers.
+- `assets/` — experiment results, prompt samples, sensitivity and gate records, and paper figures. Treat these files as research inputs.
+- `assets_ui/style.css` — local application styling.
 
 ---
 
