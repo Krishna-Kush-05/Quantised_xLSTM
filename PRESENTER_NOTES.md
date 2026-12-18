@@ -2,68 +2,56 @@
 
 ## Four-minute talk track
 
-### Hero
+### Overview
 
-“Today I’ll show a small research experiment about compressing an xLSTM language model. The headline is that some methods make the stored model much smaller while keeping its next-word choices close to the original. These are research measurements, not a claim that the model is ready to replace a hosted assistant.”
+“This demo asks a practical question: can we store a small language model in less space while keeping its behavior close to the original? Phones and small boards have limited memory. We compared the original xLSTM with nine smaller variants and measured the changes. The numbers here come from the experiment records. Sizes are calculated and checked against real packed files; speed on real devices is future work.”
 
-### The problem
+### Shrink it yourself
 
-“Phones and boards have limited memory. A model that is accurate but too large cannot be loaded there. This chart compares several recorded variants with indicative memory references. The reference lines are a guide to scale; they are not device tests. The hatched part marks the embedding-table floor shown in this demo.”
+“Here I can choose a compression method and one of the study prompts. The size, same-answer percentage, and confusion score update from the recorded results. The plot links that choice to the other measured variants. Stored text samples give us a feel for the model, but simple writing is expected from a small model. This checkout has no local checkpoints, so live next-word probabilities are disabled. I’m not showing made-up predictions.”
 
-### What we did
+### See the damage
 
-“We started with a small language model, applied quantization, pruning, or a mixed recipe, measured prediction quality and agreement, and then used the stored sizes and quality results in a budget recommendation. The same test setup gives us a way to compare the trade-offs.”
+“This view can compare token-by-token changes when the model weights are available. They are not in this checkout, and the saved experiment files do not contain token-by-token damage results, so the colored passage is unavailable. The component diagram below uses the recorded sensitivity tests. It shows that the up and down projections were more fragile in that comparison, which is why the mixed method protects them.”
 
-### Did compression break the model?
+### Will it fit my device?
 
-“The first comparison asks what word each model expects next. When local checkpoints are present, the page can show live top-five predictions. Without them, it uses the measured test-set agreement and accuracy records. The all-variant chart is a quick way to see how often each compressed model makes the same top choice as FP16. The stored text samples are included for context, but fluent writing is not the proof: this is a small model, and the research question is whether compression changes its behavior.”
+“I can use the device buttons or set a custom storage budget. The advisor keeps the same rule: among the variants that fit the recorded size budget, it recommends the one with the lowest recorded confusion score. This is a size comparison, not a test that the model was installed or ran quickly on that device. The embedding table also creates a lower bound on how small this model can become.”
 
-### Shrinking methods compared
+### Evidence
 
-“The Pareto view puts model size beside test perplexity, where lower perplexity is better. GPTQ INT4 and the mixed method occupy a much smaller size range than FP16 while retaining much more agreement than aggressive pruning. SparseGPT 75% is shown with its app result; the paper’s three-seed mean is reported separately in the README.”
-
-### Budget Advisor
-
-“The advisor takes a storage budget and selects the eligible variant with the lowest recorded test perplexity. The device buttons are convenient budget examples, not evidence that the model was installed or measured on those devices. A low budget can also expose that the model’s embedding table is already a substantial part of its storage.”
-
-### What we proved / what we did not
-
-“We measured model quality and agreement, and checked selected calculated sizes against real packed files. The main compression path is simulated in PyTorch, so those weights still run as ordinary floating-point tensors. We did not measure latency, energy, or battery use on phones or boards. Those are future device tests.”
-
-### Appendix
-
-“The appendix contains the detailed heatmap, sensitivity records, claims audit, gate statistics, measurements, figures, and metric definitions. Those details let you inspect how the summary connects to the recorded evidence.”
+“This last tab separates measured results from calculations and future work. Selected packed files were reloaded and their scores closely matched the in-memory results. The CPU 8-bit run is a separate reference. Model sizes and device fit are calculated. We have not measured phone or board speed, energy, or battery use. The claim list and closed detail panels let you inspect the supporting records.”
 
 ## Likely questions
 
 1. **Will this run like ChatGPT on embedded devices?**
 
-   No. It is a 25-million-parameter research model, not a hosted assistant. Some phones and larger boards have enough memory for a variant; microcontrollers and ESP32-class devices do not fit the recorded variants. On-device speed is future work, and we have not measured it.
+   No. This is a 25-million-parameter research model. Some phone and larger-board storage budgets can hold a recorded variant, but the variants do not fit on microcontrollers. On-device speed is future work; we have not measured it.
 
 2. **Why is the text simple?**
 
-   The model is small by design. The text samples provide context; the research question is whether compression preserves the model’s predictions and measured behavior.
+   The model is small by design. The stored text is context; the research question is whether compression preserves its predictions and measured behavior.
 
-3. **Are the compressed weights really running as 4-bit or sparse values?**
+3. **Can you show the live next word now?**
 
-   No. The main PyTorch variants simulate compression while running as ordinary floating-point tensors. Selected packed files were checked separately against their calculated sizes.
+   Not in this checkout. The trained checkpoint files are missing, and the recorded files do not include per-prompt next-word probabilities. The app therefore shows only recorded size, agreement, and confusion values.
 
-4. **What does “agreement” mean here?**
+4. **Are the compressed weights running as true low-bit weights?**
 
-   It is the recorded percentage of test-set positions where a variant chose the same top next token as the FP16 reference. It is not a general score for writing quality.
+   No. The main compression methods are simulated in PyTorch with ordinary floating-point tensors. Selected packed files were checked separately against their calculated sizes and scores.
 
-5. **Why include both SparseGPT perplexity figures?**
+5. **What does “same answer as the original” mean?**
 
-   The app records 81.98 for its single-seed result. The paper reports 81.80 as a three-seed mean. They are different summaries, so the page does not treat them as interchangeable.
+   It is the recorded percentage of test positions where a variant selected the same next token as the original reference. It is not a general writing-quality score.
 
-6. **Does the Budget Advisor prove a model fits a particular device?**
+6. **Why include two SparseGPT 75% scores?**
 
-   No. It compares recorded model size with the budget entered. Device memory also has other users, and actual loading, runtime memory, and speed were not tested here.
+   The app records 81.98 for its single-seed result. The paper reports 81.80 as a three-seed mean. They summarize different runs and should not be treated as identical.
 
-7. **What does the CPU INT8 result demonstrate?**
+7. **Does the advisor prove the model will run on a phone or board?**
 
-   It is a separate reference measurement using PyTorch dynamic INT8 on CPU. It does not establish speed gains for the simulated quantized or pruned variants.
+   No. It compares stored model size with a budget. It does not measure runtime memory, loading behavior, or speed on that device.
 
 8. **What would you test next?**
 
-   Load a packed implementation on the target phone or board, then measure peak memory, latency, energy, and battery impact with a clearly defined workload.
+   Find the trained checkpoints, then run the packed model on a target phone or board and measure peak memory, latency, energy, and battery impact with a defined workload.

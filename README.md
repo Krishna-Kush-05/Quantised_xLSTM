@@ -14,20 +14,17 @@ pinned: false
 
 ### Quantised_xLSTM
 
-A single-page research story about what compression preserves, what changes, and how model size relates to device memory. It compares a small xLSTM reference with quantized, pruned, and mixed variants using stored evaluation results.
+A guided five-tab research demo about what compression preserves, what changes, and how model size relates to device memory. It compares a small xLSTM reference with quantized, pruned, and mixed variants using recorded evaluation results and optional local inference.
 
-## What the page shows
+## What the demo shows
 
-The page follows the experiment in order:
+The tabs are designed to stay compact and focus on interaction:
 
-1. **Hero:** calculated size reduction, perplexity change, and the smallest recorded variant.
-2. **The problem:** variant sizes against indicative memory references.
-3. **What we did:** the training, compression, evaluation, and recommendation pipeline.
-4. **Did compression break the model?:** next-word predictions when local weights are available; otherwise recorded agreement, accuracy, and KL results. The page also compares precomputed text samples.
-5. **Shrinking methods compared:** a Pareto view of FP16, GPTQ INT4, mixed precision, and SparseGPT 75%.
-6. **Budget Advisor:** preset device budgets and a recommendation based on the recorded variant sizes and perplexities.
-7. **What we proved / what we did not:** measured results, calculated estimates, and future device tests.
-8. **Appendix:** heatmap, sensitivity analysis, claims, gate statistics, measurement tables, figures, and glossary.
+1. **Overview:** the device-memory problem, three calculated headline values, and the experiment flow.
+2. **Shrink it yourself:** select a method and prompt, inspect recorded size, agreement, and confusion score, compare the interactive size-quality plot, and review stored text samples. Live next-word predictions require local checkpoints.
+3. **See the damage:** token-level damage analysis requires local checkpoints. Without them, the app explains that the token map is unavailable and shows the recorded component-sensitivity results instead.
+4. **Will it fit my device?:** choose a device budget and get the unchanged recommendation based on recorded size and quality metrics.
+5. **Evidence:** measured packed-file and CPU reference results, calculated estimates, claims checks, and optional detail expanders.
 
 ## Simulation and measurement note
 
@@ -46,12 +43,12 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The app works without model weights or internet access. It shows recorded metrics, precomputed text samples, the budget advisor, and analytic heatmap fallback. Live next-word prediction, optional live completion, and the inline heatmap example require the base checkpoint and all ten local variant checkpoints:
+The app works without model weights or internet access. Recorded metrics, precomputed text samples, the budget advisor, sensitivity results, claims, and measurement tables remain available. In this checkout, prompt-specific next-word probabilities and token-level damage are unavailable because the checkpoint files and recorded token-level data are absent. Live prediction and token-level analysis require the base checkpoint and all ten local variant checkpoints; the app does not download weights automatically:
 
 - `assets/base_nonblock.pt`
 - `assets/variants/<variant-name>.pt`
 
-The loader recognizes `WEIGHTS_REPO` for workflows that explicitly call `ensure_weights_available`; that helper can retrieve missing weights from Hugging Face. The Streamlit UI only enters live inference when all required local checkpoint files are present, so setting `WEIGHTS_REPO` alone does not make the UI download weights.
+The loader recognizes `WEIGHTS_REPO` for workflows that explicitly call `ensure_weights_available`; that helper can retrieve missing weights from Hugging Face. The Streamlit UI only enters live inference when its required local checkpoint files are present, so setting `WEIGHTS_REPO` alone does not make the UI download weights.
 
 ## Run tests
 
@@ -59,7 +56,7 @@ The loader recognizes `WEIGHTS_REPO` for workflows that explicitly call `ensure_
 python -m unittest tests.smoke_test tests.test_ui_data
 ```
 
-The tests cover the recorded assets, budget recommendations, heatmap fallback, decoding helpers, hero values, preset-budget behavior, and variant ordering.
+The tests cover the recorded assets, budget recommendations, heatmap helpers, decoding helpers, calculated overview values, preset-budget behavior, variant ordering, and the five-tab no-weights state.
 
 ---
 

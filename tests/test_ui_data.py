@@ -44,6 +44,16 @@ class TestUIData(unittest.TestCase):
         self.assertEqual(len(ORDERED_VARIANT_NAMES), 10)
         self.assertTrue(all(name in self.variants for name in ORDERED_VARIANT_NAMES))
 
+    def test_weightless_demo_has_five_tabs_and_disables_live_predictions(self):
+        self.assertEqual(
+            [tab.label for tab in self.app.tabs],
+            ["Overview", "Shrink it yourself", "See the damage", "Will it fit my device?", "Evidence"],
+        )
+        self.assertTrue(self.app.button(key="compare_next_words").disabled)
+        notices = [str(element.value) for element in self.app.info]
+        self.assertTrue(any("no prompt-specific probabilities" in notice for notice in notices))
+        self.assertTrue(any("no local checkpoints or recorded token-by-token results" in notice for notice in notices))
+
 
 if __name__ == "__main__":
     unittest.main()
