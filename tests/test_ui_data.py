@@ -51,8 +51,24 @@ class TestUIData(unittest.TestCase):
         )
         self.assertTrue(self.app.button(key="compare_next_words").disabled)
         notices = [str(element.value) for element in self.app.info]
-        self.assertTrue(any("no prompt-specific probabilities" in notice for notice in notices))
-        self.assertTrue(any("no local checkpoints or recorded token-by-token results" in notice for notice in notices))
+        captions = [str(element.value) for element in self.app.caption]
+        self.assertTrue(any("need model weights" in caption for caption in captions))
+        self.assertTrue(any("token-by-token" in notice for notice in notices))
+        self.assertEqual(
+            self.app.multiselect(key="dial_methods").value,
+            ["Original", "Smaller numbers - 4-bit", "Deleted weights - 75%"],
+        )
+        self.assertEqual(
+            self.app.selectbox(key="stored_seed").options,
+            ["Stored sample 1", "Stored sample 2"],
+        )
+
+    def test_demo_method_and_stored_seed_widgets_rerun_without_exception(self):
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+        app.multiselect(key="dial_methods").set_value(["Original", "Smart mix"]).run()
+        self.assertFalse(app.exception)
+        app.selectbox(key="stored_seed").select("1").run()
+        self.assertFalse(app.exception)
 
 
 if __name__ == "__main__":
